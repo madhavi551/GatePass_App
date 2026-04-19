@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import '../Admin/Admin.css';
+import { QRCodeCanvas } from 'qrcode.react';
 
 const Dashboard = () => {
   const [user, setUser] = useState({
@@ -12,6 +13,12 @@ const Dashboard = () => {
     empid: ""
   });
   const navigate = useNavigate();
+  
+  // QR and Code modal states
+  const [showQRModal, setShowQRModal] = useState(false);
+  const [showCodeModal, setShowCodeModal] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState(null);
+  const [generatedCode, setGeneratedCode] = useState('');
 
   useEffect(() => {
     const storedUser = localStorage.getItem("currentUser");
@@ -58,6 +65,33 @@ const Dashboard = () => {
   const [filteredRequests, setFilteredRequests] = useState([]);
   
   const API_BASE_URL = 'http://localhost:8000';
+
+  // Generate a random 4-digit code
+  const generateFourDigitCode = () => {
+    return Math.floor(1000 + Math.random() * 9000).toString();
+  };
+
+  // Handle QR code button click
+  const handleShowQR = (request) => {
+    setSelectedRequest(request);
+    setShowQRModal(true);
+  };
+
+  // Handle Code button click
+  const handleShowCode = (request) => {
+    setSelectedRequest(request);
+    const code = generateFourDigitCode();
+    setGeneratedCode(code);
+    setShowCodeModal(true);
+  };
+
+  // Close modals
+  const closeModals = () => {
+    setShowQRModal(false);
+    setShowCodeModal(false);
+    setSelectedRequest(null);
+    setGeneratedCode('');
+  };
 
   // Format date for display
   const formatDate = (dateString) => {
@@ -155,8 +189,8 @@ const Dashboard = () => {
         
         // Fetch ALL requests from API (this includes all statuses)
         const response = await axios.get(
-  `${API_BASE_URL}/get-my-requests/?empid=${adminEmpid}`
-);
+          `${API_BASE_URL}/get-my-requests/?empid=${adminEmpid}`
+        );
 
         
         if (response.data.success) {
@@ -335,8 +369,8 @@ const Dashboard = () => {
       
       // Fetch ALL requests from API
       const response = await axios.get(
-  `${API_BASE_URL}/get-my-requests/?empid=${adminEmpid}`
-);
+        `${API_BASE_URL}/get-my-requests/?empid=${adminEmpid}`
+      );
 
       
       if (response.data.success) {
@@ -620,32 +654,32 @@ const Dashboard = () => {
       <div className="main-content">
         {/* Header */}
         <header className="dashboard-header">
-  <div className="header-left">
-    <h1>Hi, {user.name} 👋</h1>
-    <p className="welcome-text">Welcome to OutPass APP</p>
-  </div>
-  <div className="header-right">
-    <button className="create-pass-btn" onClick={handleCreatePass}>
-      <span>+</span> Gate Pass Form
-    </button>
-    <button className="logout-btn-header" onClick={handleLogout}>
-      <span className="logout-icon">🚪</span>
-      Logout
-    </button>
-    <div className="date-time">
-      <span className="date">{new Date().toLocaleDateString('en-US', { 
-        weekday: 'long', 
-        year: 'numeric', 
-        month: 'long', 
-        day: 'numeric' 
-      })}</span>
-      <span className="time">{new Date().toLocaleTimeString('en-US', { 
-        hour: '2-digit', 
-        minute: '2-digit' 
-      })}</span>
-    </div>
-  </div>
-</header>
+          <div className="header-left">
+            <h1>Hi, {user.name} 👋</h1>
+            <p className="welcome-text">Welcome to OutPass APP</p>
+          </div>
+          <div className="header-right">
+            <button className="create-pass-btn" onClick={handleCreatePass}>
+              <span>+</span> Gate Pass Form
+            </button>
+            <button className="logout-btn-header" onClick={handleLogout}>
+              <span className="logout-icon">🚪</span>
+              Logout
+            </button>
+            <div className="date-time">
+              <span className="date">{new Date().toLocaleDateString('en-US', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+              })}</span>
+              <span className="time">{new Date().toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit' 
+              })}</span>
+            </div>
+          </div>
+        </header>
 
         {/* Dashboard Content */}
         <div className="dashboard-content">
@@ -873,8 +907,6 @@ const Dashboard = () => {
                   </div>
                 </div>
               </div>
-              
-              
             </div>
 
             <div className="filter-section-elegant">
@@ -1069,9 +1101,94 @@ const Dashboard = () => {
                             </div>
                           </div>
                         </div>
+
+                        {/* QR Code and Code buttons for approved requests */}
+                        {request.status === 'approved' && (
+                          <div className="qr-code-actions">
+                            <button 
+                              className="qr-scan-btn"
+                              onClick={() => handleShowQR(request)}
+                            >
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                <path d="M3 3H9V9H3V3Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                <path d="M15 3H21V9H15V3Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                <path d="M3 15H9V21H3V15Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                <path d="M15 15H21V21H15V15Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                              </svg>
+                              Scan QR
+                            </button>
+                            <button 
+                              className="code-btn"
+                              onClick={() => handleShowCode(request)}
+                            >
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                <path d="M4 7H20M4 12H20M4 17H13" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                              </svg>
+                              Code
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
+
+                  {/* QR Code Modal */}
+                  {showQRModal && selectedRequest && (
+                    <div className="modal-overlay" onClick={closeModals}>
+                      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                          <h3>Gate Pass QR Code</h3>
+                          <button className="modal-close" onClick={closeModals}>×</button>
+                        </div>
+                        <div className="modal-body qr-body">
+                          <div className="qr-container">
+                            <QRCodeCanvas 
+                              value={JSON.stringify({
+                                id: selectedRequest.id,
+                                empid: selectedRequest.employee_id || selectedRequest.empid,
+                                name: selectedRequest.employee_name || selectedRequest.visitor_name,
+                                date: selectedRequest.date,
+                                purpose: selectedRequest.purpose,
+                                code: generateFourDigitCode()
+                              })} 
+                              size={200}
+                              level="H"
+                              includeMargin={true}
+                              bgColor="#FFFFFF"
+                              fgColor="#000000"
+                            />
+                          </div>
+                        </div>
+                        <div className="modal-footer">
+                          <button className="close-btn" onClick={closeModals}>
+                            Close
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4-Digit Code Modal */}
+                  {showCodeModal && selectedRequest && (
+                    <div className="modal-overlay" onClick={closeModals}>
+                      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                          <h3>Gate Pass Entry Code</h3>
+                          <button className="modal-close" onClick={closeModals}>×</button>
+                        </div>
+                        <div className="modal-body code-body">
+                          <div className="code-display">
+                            <span className="code-digits">{generatedCode}</span>
+                          </div>
+                        </div>
+                        <div className="modal-footer">
+                          <button className="close-btn" onClick={closeModals}>
+                            Close
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>

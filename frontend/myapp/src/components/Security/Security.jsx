@@ -132,20 +132,26 @@ const Security = () => {
         console.log("Active passes fetched:", data);
         
         if (data.status === 'success') {
-          // Transform API data to match your component structure
+          // Transform API data to include all required fields
           const transformedPasses = data.data.map(pass => ({
             id: pass.id,
             name: pass.employee_name || pass.visitor_name || 'Visitor',
             passNumber: `#${String(pass.id).padStart(3, '0')}`,
-            date: pass.visit_date || new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase(),
-            outTime: pass.out_time,
-            inTime: pass.in_time,
-            status: pass.status === 'approved' ? 'pending' : pass.status, // Map approved to pending for security
+            date: pass.visit_date || pass.date || new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase(),
+            outTime: pass.out_time || pass.outTime || '--:--',
+            inTime: pass.in_time || pass.inTime || '--:--',
+            status: pass.status === 'approved' ? 'pending' : pass.status,
             qrCode: pass.qr_code || `QR-${pass.id}`,
             otpCode: pass.otp_code || '1234',
             leaveDuration: 60,
             timeRemaining: pass.status === 'active' ? 35 : null,
-            timerStarted: pass.status === 'active'
+            timerStarted: pass.status === 'active',
+            department: pass.department || pass.department_name || 'Not specified',
+            employee_id: pass.employee_id || pass.empid || pass.visitor_id || 'N/A',
+            applied_time: pass.out_time || pass.applied_time || pass.created_at || '--:--',
+            purpose: pass.purpose || 'Gate Pass',
+            visitor_type: pass.visitor_type || 'Visitor',
+            reason: pass.purpose || pass.reason || 'Not specified'
           }));
           
           setVisitorPasses(transformedPasses);
@@ -636,7 +642,9 @@ const Security = () => {
             date: found.date,
             status: found.status,
             outTime: found.outTime,
-            inTime: found.inTime
+            inTime: found.inTime,
+            department: found.department,
+            purpose: found.purpose
           });
           setShowSearchResult(true);
           setSearchError('');
@@ -688,20 +696,27 @@ const Security = () => {
     }
   }, []);
 
+  // Format date to show like "FEB 18, 2026"
+  const formatDisplayDate = useCallback((dateString) => {
+    if (!dateString) return '';
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', { 
+        month: 'short', 
+        day: 'numeric', 
+        year: 'numeric' 
+      }).toUpperCase();
+    } catch (error) {
+      return dateString;
+    }
+  }, []);
+
   // Don't render anything until auth is checked
   if (!authChecked) {
     return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        height: '100vh',
-        flexDirection: 'column',
-        gap: '20px',
-        background: '#f8fafc'
-      }}>
-        <div className="spinner" style={{ width: '50px', height: '50px' }}></div>
-        <p style={{ color: '#64748b', fontSize: '16px' }}>Loading security dashboard...</p>
+      <div className="loading-container">
+        <div className="loading-spinner"></div>
+        <p>Loading security dashboard...</p>
       </div>
     );
   }
@@ -727,8 +742,8 @@ const Security = () => {
       <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-header">
           <div className="app-logo">
-            <div className="logo-circle">GP</div>
-            <h2>Gate Pass App</h2>
+            <div className="logo-circle">SP</div>
+            <h2>Security Portal</h2>
           </div>
           <p className="college-name">SVR Engineering College</p>
         </div>
@@ -783,13 +798,13 @@ const Security = () => {
       <div className="main-content">
         <header className="dashboard-header">
           <div className="header-left">
-            <h1>Hi, {user.name} 👋</h1>
-            <p className="welcome-text">Welcome to Security Dashboard</p>
-            <p className="user-info-small">
-              Role: <strong>{user.role}</strong> | 
-              ID: <strong>{user.empid || 'Not set'}</strong>
-              {user.email && ` | Email: ${user.email}`}
-            </p>
+            <h1>Welcome, {user.name} 👋</h1>
+            <p className="welcome-text">Security Dashboard • Gate Pass Management</p>
+            <div className="user-badge">
+              <span className="badge-role">{user.role}</span>
+              <span className="badge-id">ID: {user.empid || 'Not set'}</span>
+              {user.email && <span className="badge-email">{user.email}</span>}
+            </div>
           </div>
           <div className="header-right">
             <div className="date-time">
@@ -816,7 +831,7 @@ const Security = () => {
               </div>
               <div className="camera-actions">
                 <button className="simulate-scan-btn" onClick={handleSimulateScan}>
-                  Simulate QR Scan
+                  Simulate Scan
                 </button>
                 <button className="cancel-scan-btn" onClick={handleCloseCamera}>
                   Cancel
@@ -831,13 +846,13 @@ const Security = () => {
           <div className="otp-popup-modal">
             <div className="otp-popup-content">
               <div className="otp-popup-header">
-                <h3>Enter Code</h3>
+                <h3>Enter OTP Code</h3>
                 <button className="close-popup-btn" onClick={handleCloseOTPPopup}>✕</button>
               </div>
               <div className="otp-popup-body">
                 <div className="otp-popup-icon">🔐</div>
                 <p className="otp-popup-instruction">
-                  Please enter the 4-digit code
+                  Enter the 4-digit code
                 </p>
                 <div className="otp-popup-input-container">
                   <input
@@ -882,33 +897,33 @@ const Security = () => {
 
         <div className="dashboard-content">
           {/* Stats Cards */}
-          <div className="stats-cards-row">
+          <div className="stats-grid">
             <div className="stat-card">
-              <div className="stat-card-icon">🟢</div>
-              <div className="stat-card-info">
-                <span className="stat-card-value">{stats.totalActivePasses}</span>
-                <span className="stat-card-label">Active</span>
+              <div className="stat-icon active-icon">🟢</div>
+              <div className="stat-details">
+                <span className="stat-value">{stats.totalActivePasses}</span>
+                <span className="stat-label">Active Passes</span>
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-card-icon">👥</div>
-              <div className="stat-card-info">
-                <span className="stat-card-value">{stats.visitorsToday}</span>
-                <span className="stat-card-label">Today</span>
+              <div className="stat-icon today-icon">👥</div>
+              <div className="stat-details">
+                <span className="stat-value">{stats.visitorsToday}</span>
+                <span className="stat-label">Today's Visitors</span>
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-card-icon">⏳</div>
-              <div className="stat-card-info">
-                <span className="stat-card-value">{stats.pendingPasses}</span>
-                <span className="stat-card-label">Pending</span>
+              <div className="stat-icon pending-icon">⏳</div>
+              <div className="stat-details">
+                <span className="stat-value">{stats.pendingPasses}</span>
+                <span className="stat-label">Pending</span>
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-card-icon">📊</div>
-              <div className="stat-card-info">
-                <span className="stat-card-value">{stats.successRate}%</span>
-                <span className="stat-card-label">Success</span>
+              <div className="stat-icon success-icon">📊</div>
+              <div className="stat-details">
+                <span className="stat-value">{stats.successRate}%</span>
+                <span className="stat-label">Success Rate</span>
               </div>
             </div>
           </div>
@@ -994,6 +1009,18 @@ const Security = () => {
                       <span className="detail-label">In Time</span>
                       <span className="detail-value">{searchResult.inTime || '--:--'}</span>
                     </div>
+                    {searchResult.department && (
+                      <div className="result-detail-item">
+                        <span className="detail-label">Department</span>
+                        <span className="detail-value">{searchResult.department}</span>
+                      </div>
+                    )}
+                    {searchResult.purpose && (
+                      <div className="result-detail-item">
+                        <span className="detail-label">Purpose</span>
+                        <span className="detail-value">{searchResult.purpose}</span>
+                      </div>
+                    )}
                   </div>
                   <div className="result-actions">
                     <button 
@@ -1012,108 +1039,129 @@ const Security = () => {
           <div className="visitor-passes-section">
             <div className="section-header">
               <h2>Visitor Passes</h2>
-              <div className="passes-filters">
+              <div className="filter-tabs">
                 <button 
-                  className={`filter-btn ${filterStatus === 'all' ? 'active' : ''}`}
+                  className={`filter-tab ${filterStatus === 'all' ? 'active' : ''}`}
                   onClick={() => handleFilterChange('all')}
                 >
-                  All ({visitorPasses.length})
+                  All <span className="filter-count">{visitorPasses.length}</span>
                 </button>
                 <button 
-                  className={`filter-btn ${filterStatus === 'pending' ? 'active' : ''}`}
+                  className={`filter-tab ${filterStatus === 'pending' ? 'active' : ''}`}
                   onClick={() => handleFilterChange('pending')}
                 >
-                  Pending ({visitorPasses.filter(p => p.status === 'pending').length})
+                  Pending <span className="filter-count">{visitorPasses.filter(p => p.status === 'pending').length}</span>
                 </button>
                 <button 
-                  className={`filter-btn ${filterStatus === 'active' ? 'active' : ''}`}
+                  className={`filter-tab ${filterStatus === 'active' ? 'active' : ''}`}
                   onClick={() => handleFilterChange('active')}
                 >
-                  Active ({visitorPasses.filter(p => p.status === 'active').length})
+                  Active <span className="filter-count">{visitorPasses.filter(p => p.status === 'active').length}</span>
                 </button>
                 <button 
-                  className={`filter-btn ${filterStatus === 'completed' ? 'active' : ''}`}
+                  className={`filter-tab ${filterStatus === 'completed' ? 'active' : ''}`}
                   onClick={() => handleFilterChange('completed')}
                 >
-                  Completed ({visitorPasses.filter(p => p.status === 'completed').length})
+                  Completed <span className="filter-count">{visitorPasses.filter(p => p.status === 'completed').length}</span>
                 </button>
               </div>
             </div>
 
             {fetchingPasses && visitorPasses.length === 0 ? (
               <div className="loading-passes">
-                <div className="spinner" style={{ width: '40px', height: '40px', margin: '40px auto' }}></div>
-                <p style={{ textAlign: 'center', color: '#64748b' }}>Loading passes...</p>
+                <div className="spinner-large"></div>
+                <p>Loading passes...</p>
               </div>
             ) : (
-              <div className="visitor-passes-vertical">
+              <div className="passes-list">
                 {filteredPasses.length > 0 ? (
                   filteredPasses.map((pass) => (
-                    <div key={pass.id} className="visitor-pass-card-ultra">
-                      {/* Row 1: Pass Number and Action Buttons */}
-                      <div className="card-row-1">
-                        <div className="pass-number-ultra">{pass.passNumber.replace('#', '')}</div>
-                        <div className="action-icons-ultra">
-                          <button 
-                            className="icon-btn-ultra camera-icon"
-                            onClick={() => handleOpenCamera(pass.id, pass.status === 'pending' ? 'out' : 'in')}
-                            title="Scan QR Code"
-                            disabled={pass.status === 'completed' || pass.status === 'expired'}
-                          >
-                            Scan
-                          </button>
-                          <button 
-                            className="icon-btn-ultra code-icon"
-                            onClick={() => handleOpenOTPPopup(pass.id, pass.status === 'pending' ? 'out' : 'in')}
-                            title="Enter Code"
-                            disabled={pass.status === 'completed' || pass.status === 'expired'}
-                          >
-                            Code
-                          </button>
+                    <div key={pass.id} className="pass-card">
+                      {/* Header with Pass Number and Status */}
+                      <div className="pass-header">
+                        <div className="pass-number-section">
+                          <span className="pass-label">PASS</span>
+                          <span className="pass-number">{pass.passNumber.replace('#', '')}</span>
                         </div>
-                      </div>
-
-                      {/* Row 2: Visitor Name and Times */}
-                      <div className="card-row-2">
-                        <div className="visitor-name-ultra">{pass.name}</div>
-                        <div className="times-ultra">
-                          <span className="time-out-ultra">Out: {pass.outTime || '--:--'}</span>
-                          <span className="time-in-ultra">In: {pass.inTime || '--:--'}</span>
-                        </div>
-                      </div>
-
-                      {/* Row 3: Date */}
-                      <div className="card-row-3">
-                        <div className="date-ultra">{pass.date}</div>
-                      </div>
-
-                      {/* Digital Pass Message */}
-                      <div className="digital-pass-message-ultra">
-                        Streamline your visitor management with our new digital pass system.
-                      </div>
-
-                      {/* Status Badge for completed/expired passes */}
-                      {(pass.status === 'completed' || pass.status === 'expired') && (
-                        <div className="status-badge-container-ultra">
+                        <div className="pass-status">
                           <span 
-                            className="status-badge-ultra"
+                            className="status-badge"
                             style={{ backgroundColor: getStatusColor(pass.status) }}
                           >
                             {getStatusText(pass.status)}
                           </span>
                         </div>
-                      )}
+                      </div>
 
-                      {/* Timer for active passes */}
-                      {pass.status === 'active' && (
-                        <div className="timer-container-ultra">
-                          <div className="timer-display-ultra">
-                            <span className="timer-label-ultra">Time:</span>
-                            <span className="timer-value-ultra">{formatTimeRemaining(pass.timeRemaining)}</span>
+                      {/* Visitor Information */}
+                      <div className="visitor-info">
+                        <div className="visitor-avatar">
+                          {pass.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="visitor-details">
+                          <h3 className="visitor-name">{pass.name}</h3>
+                          <div className="visitor-meta">
+                            <span className="visitor-id">ID: {pass.employee_id}</span>
+                            <span className="visitor-dept">{pass.department}</span>
                           </div>
-                          <div className="progress-bar-ultra">
+                        </div>
+                      </div>
+
+                      {/* Purpose/Reason */}
+                      <div className="purpose-section">
+                        <div className="purpose-header">
+                          <span className="purpose-icon">📋</span>
+                          <span className="purpose-label">PURPOSE</span>
+                        </div>
+                        <p className="purpose-text">{pass.reason}</p>
+                      </div>
+
+                      {/* Time Information */}
+                      <div className="time-info">
+                        <div className="time-item">
+                          <span className="time-label">OUT</span>
+                          <span className="time-value">{pass.outTime || '--:--'}</span>
+                        </div>
+                        <div className="time-item">
+                          <span className="time-label">IN</span>
+                          <span className="time-value">{pass.inTime || '--:--'}</span>
+                        </div>
+                        <div className="time-item">
+                          <span className="time-label">DATE</span>
+                          <span className="time-value">{formatDisplayDate(pass.date)}</span>
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="action-section">
+                        <button 
+                          className="action-btn scan-btn"
+                          onClick={() => handleOpenCamera(pass.id, pass.status === 'pending' ? 'out' : 'in')}
+                          disabled={pass.status === 'completed' || pass.status === 'expired'}
+                        >
+                          <span className="btn-icon">📷</span>
+                          <span>Scan QR</span>
+                        </button>
+                        <button 
+                          className="action-btn code-btn"
+                          onClick={() => handleOpenOTPPopup(pass.id, pass.status === 'pending' ? 'out' : 'in')}
+                          disabled={pass.status === 'completed' || pass.status === 'expired'}
+                        >
+                          <span className="btn-icon">🔐</span>
+                          <span>Enter Code</span>
+                        </button>
+                      </div>
+
+                      {/* Timer for Active Passes */}
+                      {pass.status === 'active' && (
+                        <div className="timer-section">
+                          <div className="timer-display">
+                            <span className="timer-label">Time Remaining</span>
+                            <span className="timer-value">{formatTimeRemaining(pass.timeRemaining)}</span>
+                          </div>
+                          <div className="progress-bar">
                             <div 
-                              className="progress-fill-ultra"
+                              className="progress-fill"
                               style={{ 
                                 width: `${(pass.timeRemaining / pass.leaveDuration) * 100}%`,
                                 backgroundColor: pass.timeRemaining < 10 ? '#ef4444' : '#10b981'
@@ -1125,8 +1173,8 @@ const Security = () => {
                     </div>
                   ))
                 ) : (
-                  <div className="no-passes-message">
-                    <span className="no-passes-icon">📋</span>
+                  <div className="empty-state">
+                    <div className="empty-icon">📋</div>
                     <h3>No passes found</h3>
                     <p>There are no {filterStatus !== 'all' ? filterStatus : ''} passes to display.</p>
                   </div>

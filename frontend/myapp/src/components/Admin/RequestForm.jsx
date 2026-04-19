@@ -490,19 +490,6 @@ const handleSubmit = async (e) => {
               />
               <div className="time-hint">Earliest: {minTime || '--:--'}</div>
             </div>
-
-            <div className="form-group">
-              <label>In Time </label>
-              <input
-                type="time"
-                name="inTime"
-                value={formData.inTime}
-                readOnly
-                required
-                className="readonly-input"
-              />
-              <div className="time-hint">Auto-calculated (1 hour later)</div>
-            </div>
           </div>
 
           <div className="form-note">

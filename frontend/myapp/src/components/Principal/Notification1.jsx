@@ -287,7 +287,7 @@ const PrincipalNotifications = () => {
   const request = pendingRequests.find(req => req.id === requestId);
   if (!request) return;
   
-  if (!window.confirm(`Approve request from ${request.employee_name}?`)) {
+  if (!window.confirm(`Approval request for ${request.employee_name}`)) {
     return;
   }
   

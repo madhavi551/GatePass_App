@@ -4224,7 +4224,6 @@ def login_view(request):
     print("🔐 LOGIN VIEW CALLED")
     print(f"Request method: {request.method}")
     print(f"Request data: {request.data}")
-    print(f"Request headers: {dict(request.headers)}")
     
     empid = request.data.get('empid')
     password = request.data.get('password')
@@ -4243,7 +4242,7 @@ def login_view(request):
         print(f"   Role: {user.role}")
         print(f"   Email: {user.email}")
         print(f"   Stored password: '{user.password}'")
-        print(f"   Password matches empid? {user.password == empid}")
+        print(f"   Password equals empid? {user.password == empid}")
 
         # ✅ FIRST TIME LOGIN (password equals empid)
         if user.password == empid:
@@ -4267,10 +4266,10 @@ def login_view(request):
                 "email": user.email,
                 "empname": user.empname
             }
-            print(f"📤 Returning response: {response_data}")
+            print(f"📤 Returning OTP response: {response_data}")
             return Response(response_data)
 
-        # ❌ WRONG PASSWORD
+        # ✅ CHECK PASSWORD FOR REGULAR LOGIN
         if user.password != password:
             print("❌ Invalid password")
             print(f"   Expected: '{user.password}'")
@@ -4285,7 +4284,7 @@ def login_view(request):
             "department": user.department,
             "empname": user.empname,
             "email": user.email,
-            "empid": empid
+            "empid": user.empid  # Use user.empid instead of empid variable
         }
         print(f"📤 Returning success response: {response_data}")
         return Response(response_data)
@@ -5642,6 +5641,54 @@ def test_email_direct(request):
             'message': f'Email test failed: {str(e)}',
             'error_details': str(error_details)[:500]
         })
+        
+@csrf_exempt
+@api_view(['POST'])
+def save_pass_otp(request):
+    """Save OTP code for a gate pass"""
+    try:
+        data = json.loads(request.body) if request.body else request.data
+        request_id = data.get('request_id')
+        otp_code = data.get('otp_code')
+        
+        print(f"Saving OTP for request {request_id}: {otp_code}")
+        
+        if not request_id or not otp_code:
+            return Response({
+                "success": False,
+                "message": "Request ID and OTP code are required"
+            }, status=400)
+        
+        # Get the gate pass request
+        try:
+            gatepass = GatePassRequest.objects.get(id=request_id)
+        except GatePassRequest.DoesNotExist:
+            return Response({
+                "success": False,
+                "message": "Gate pass request not found"
+            }, status=404)
+        
+        # Save the OTP code
+        gatepass.otp_code = otp_code
+        gatepass.save()
+        
+        print(f"✅ OTP {otp_code} saved for request {request_id}")
+        
+        return Response({
+            "success": True,
+            "message": "OTP saved successfully",
+            "request_id": request_id,
+            "otp_code": otp_code
+        })
+        
+    except Exception as e:
+        print(f"Error saving OTP: {str(e)}")
+        traceback.print_exc()
+        return Response({
+            "success": False,
+            "message": f"Error saving OTP: {str(e)}"
+        }, status=500)
 
 # Add to urls.py
 # path('test-email-direct/', test_email_direct, name='test_email_direct'),
+

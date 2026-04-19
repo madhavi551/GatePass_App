@@ -7,252 +7,242 @@ const Login = () => {
   const [empId, setEmpId] = useState(["", "", "", ""]);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
-  // ✅ MODIFIED: First box accepts letters & numbers, others only numbers
+  // Handle Employee ID input changes
   const handleEmpChange = (value, index) => {
-    // For first box (index 0), accept alphanumeric (letters and numbers)
+    // First box accepts alphanumeric, others only numbers
     if (index === 0) {
-      // Allow only alphanumeric characters (single character)
       if (!/^[a-zA-Z0-9]?$/.test(value)) return;
-    } 
-    // For other boxes (index 1, 2, 3), accept only numbers
-    else {
+    } else {
       if (!/^\d?$/.test(value)) return;
     }
 
     const newEmpId = [...empId];
-    newEmpId[index] = value.toUpperCase(); // Convert to uppercase for first box
+    newEmpId[index] = value.toUpperCase();
     setEmpId(newEmpId);
+    setError(""); // Clear any previous errors
 
-    // Auto-focus to next box if value entered
+    // Auto-focus next box
     if (value && index < 3) {
       document.getElementById(`emp-${index + 1}`).focus();
     }
   };
 
+  // Handle backspace key for navigation
   const handleKeyDown = (e, index) => {
     if (e.key === "Backspace" && !empId[index] && index > 0) {
       document.getElementById(`emp-${index - 1}`).focus();
     }
   };
 
-  const handleForgot = async () => {
-  const employeeId = empId.join("");
+  // Handle Forgot Password
+  const handleForgotPassword = async () => {
+    const employeeId = empId.join("");
 
-  if (employeeId.length < 4) {
-    alert("Please enter Employee ID first");
-    return;
-  }
-
-  try {
-    setLoading(true);
-    console.log("📤 Sending forgot password request for:", employeeId);
-    
-    const res = await fetch("http://127.0.0.1:8000/forgot-password/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ empid: employeeId }),
-    });
-
-    const responseText = await res.text();
-    console.log("📥 Raw forgot password response:", responseText);
-
-    let data;
-    try {
-      data = JSON.parse(responseText);
-      console.log("📥 Parsed forgot password response:", data);
-    } catch (e) {
-      console.error("❌ Failed to parse JSON:", responseText.substring(0, 200));
-      alert("Server returned invalid response");
-      setLoading(false);
+    if (employeeId.length < 4) {
+      setError("Please enter complete Employee ID");
       return;
     }
 
-    if (data.status === true || data.status === "otp") {
-      // For forgot password, we want to send OTP
-      // First, call send-otp endpoint
-      console.log("✅ Forgot password request successful, sending OTP...");
+    try {
+      setLoading(true);
+      setError("");
       
-      const otpRes = await fetch("http://127.0.0.1:8000/send-otp/", {
+      console.log("📤 Sending forgot password request for:", employeeId);
+      
+      const response = await fetch("http://127.0.0.1:8000/forgot-password/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          empid: employeeId,
-          source: 'forgot-password'
-        }),
+        body: JSON.stringify({ empid: employeeId }),
       });
-      
-      const otpData = await otpRes.json();
-      console.log("📥 OTP send response:", otpData);
-      
-      if (otpData.status) {
-        navigate("/otp", {
-          state: { 
-            empid: employeeId, 
-            email: otpData.email || data.email,
-            empname: otpData.empname || data.empname,
+
+      const data = await response.json();
+      console.log("📥 Forgot password response:", data);
+
+      if (data.status === true || data.status === "otp") {
+        // Send OTP
+        const otpResponse = await fetch("http://127.0.0.1:8000/send-otp/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            empid: employeeId,
             source: 'forgot-password'
-          },
+          }),
         });
+        
+        const otpData = await otpResponse.json();
+        console.log("📥 OTP response:", otpData);
+        
+        if (otpData.status) {
+          navigate("/otp", {
+            state: { 
+              empid: employeeId, 
+              email: otpData.email || data.email,
+              empname: otpData.empname || data.empname,
+              source: 'forgot-password'
+            },
+          });
+        } else {
+          setError(otpData.message || "Failed to send OTP");
+        }
       } else {
-        alert(otpData.message || "Failed to send OTP");
+        setError(data.message || "Failed to process request");
       }
-    } else {
-      alert(data.message || "Failed to process request");
-    }
-  } catch (err) {
-    console.error("❌ Forgot password error:", err);
-    alert("Server error. Please try again.");
-  } finally {
-    setLoading(false);
-  }
-};
-
-  const handleSubmit = async (e) => {
-  e.preventDefault();
-  
-  const employeeId = empId.join("");
-
-  if (employeeId.length < 4 || !password) {
-    alert("Please fill all fields");
-    return;
-  }
-
-  setLoading(true);
-
-  try {
-    console.log("📤 Sending login request for employee ID:", employeeId);
-    console.log("🔗 URL:", "http://127.0.0.1:8000/login/");
-    
-    const res = await fetch("http://127.0.0.1:8000/login/", {
-      method: "POST",
-      headers: { 
-        "Content-Type": "application/json",
-        "Accept": "application/json"
-      },
-      body: JSON.stringify({
-        empid: employeeId,
-        password: password,
-      }),
-    });
-
-    console.log("📥 Response status:", res.status);
-    console.log("📥 Response headers:", Object.fromEntries([...res.headers]));
-
-    // Get response as text first for debugging
-    const responseText = await res.text();
-    console.log("📥 Raw response text:", responseText);
-
-    // Try to parse as JSON
-    let data;
-    try {
-      data = JSON.parse(responseText);
-      console.log("📥 Parsed JSON response:", data);
-    } catch (e) {
-      console.error("❌ Failed to parse JSON. Response is not valid JSON:", responseText.substring(0, 200));
-      alert("Server returned invalid response. Check Django console for errors.");
+    } catch (err) {
+      console.error("❌ Forgot password error:", err);
+      setError("Server error. Please try again.");
+    } finally {
       setLoading(false);
+    }
+  };
+
+  // Handle Login Submit
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    const employeeId = empId.join("");
+
+    // Validation
+    if (employeeId.length < 4 || !password) {
+      setError("Please fill all fields");
       return;
     }
 
-    // Check if this is a first-time login (OTP flow)
-    // The backend returns { "status": "otp", ... } for first-time login
-    if (data.status === "otp") {
-      console.log("✅ OTP flow triggered for first-time login");
-      console.log("📧 Email:", data.email);
-      console.log("👤 Name:", data.empname);
+    setLoading(true);
+    setError("");
+
+    try {
+      console.log("📤 Sending login request for employee ID:", employeeId);
       
-      navigate("/otp", { 
-        state: { 
-          empid: data.empid || employeeId, 
-          email: data.email,
-          empname: data.empname,
-          source: 'first-login'
-        } 
+      const response = await fetch("http://127.0.0.1:8000/login/", {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({
+          empid: employeeId,
+          password: password,
+        }),
       });
-    }
-    // Check for successful login (status is true boolean)
-    else if (data.status === true) {
-      console.log("✅ Login successful!");
-      console.log("👤 Role:", data.role);
-      console.log("👤 Name:", data.empname);
-      
-      // Store in localStorage
-      localStorage.setItem('empid', employeeId);
-      localStorage.setItem('role', data.role);
-      localStorage.setItem('username', data.empname || employeeId);
-      localStorage.setItem('email', data.email || '');
-      
-      // Navigate to appropriate dashboard
-      const role = data.role.toLowerCase().trim();
-      const dashboardPath = `/${role}-dashboard`;
-      
-      console.log("🚀 Navigating to:", dashboardPath);
-      navigate(dashboardPath);
-    }
-    // Handle other status formats (like { "status": true } vs { "status": "true" })
-    else if (data.status === "true" || data.status === "True") {
-      console.log("✅ Login successful (string status)");
-      
-      localStorage.setItem('empid', employeeId);
-      localStorage.setItem('role', data.role);
-      localStorage.setItem('username', data.empname || employeeId);
-      localStorage.setItem('email', data.email || '');
-      
-      const role = data.role.toLowerCase().trim();
-      navigate(`/${role}-dashboard`);
-    }
-    // Handle case where status is not present but we have role
-    else if (data.role && !data.status === false) {
-      console.log("✅ Login successful (role present, assuming success)");
-      
-      localStorage.setItem('empid', employeeId);
-      localStorage.setItem('role', data.role);
-      localStorage.setItem('username', data.empname || employeeId);
-      
-      navigate(`/${data.role.toLowerCase()}-dashboard`);
-    }
-    else {
+
+      const data = await response.json();
+      console.log("📥 Login response:", data);
+
+      // Handle OTP flow (first time login)
+      if (data.status === "otp") {
+        console.log("✅ OTP flow triggered");
+        navigate("/otp", { 
+          state: { 
+            empid: data.empid || employeeId, 
+            email: data.email,
+            empname: data.empname,
+            source: 'first-login'
+          } 
+        });
+        return;
+      }
+
+      // Handle successful login
+      if (data.status === true) {
+        console.log("✅ Login successful!");
+        console.log("Full data from server:", data);
+        
+        // Validate role exists
+        if (!data.role) {
+          setError("Role missing from server response");
+          setLoading(false);
+          return;
+        }
+
+        // Clear any existing data first
+        localStorage.clear();
+        
+        // Store individual items
+        localStorage.setItem('empid', data.empid || employeeId);
+        localStorage.setItem('role', data.role);
+        localStorage.setItem('username', data.empname || employeeId);
+        localStorage.setItem('email', data.email || '');
+        localStorage.setItem('department', data.department || '');
+        
+        // Create and store the complete user object that dashboard expects
+        const userObject = {
+          name: data.empname || employeeId,
+          role: data.role,
+          empid: data.empid || employeeId,
+          department: data.department || '',
+          email: data.email || ''
+        };
+        
+        // Store the complete user object as JSON string
+        localStorage.setItem('currentUser', JSON.stringify(userObject));
+        
+        // Log what was stored
+        console.log("📦 Data stored in localStorage:", {
+          individual: {
+            empid: localStorage.getItem('empid'),
+            role: localStorage.getItem('role'),
+            username: localStorage.getItem('username'),
+          },
+          currentUser: JSON.parse(localStorage.getItem('currentUser'))
+        });
+        
+        // Clean and validate role
+        const role = data.role.toLowerCase().trim();
+        const dashboardPath = `/${role}-dashboard`;
+        
+        console.log("🚀 Attempting to navigate to:", dashboardPath);
+        console.log("Current URL before navigation:", window.location.href);
+        
+        // Try navigation with a small delay to ensure state updates
+        setTimeout(() => {
+          navigate(dashboardPath, { replace: true });
+        }, 100);
+        
+        return;
+      }
+
+      // Handle login failure
       console.error("❌ Login failed:", data);
-      alert(data.message || "Login failed. Please check your credentials.");
+      setError(data.message || "Login failed. Please check your credentials.");
+
+    } catch (error) {
+      console.error("❌ Login error:", error);
+      setError("Server error. Please try again.");
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error("❌ Login error details:", {
-      message: error.message,
-      stack: error.stack
-    });
-    
-    if (error.message.includes('Failed to fetch')) {
-      alert("Cannot connect to server. Please ensure the backend server is running on http://127.0.0.1:8000");
-    } else {
-      alert("Server error. Please try again.");
-    }
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   return (
     <div className="login-container">
       <div className="login-form">
         <div className="login-card">
-          {/* LEFT */}
+          {/* Left Section - Logo */}
           <div className="login-left">
-            <img src={College} alt="college" />
+            <img src={College} alt="College Logo" />
             <h2>Gate Pass App</h2>
           </div>
 
-          {/* RIGHT */}
+          {/* Right Section - Login Form */}
           <div className="login-right">
             <h1>Welcome</h1>
             <p>Please login to your account</p>
 
+            {/* Error Message */}
+            {error && (
+              <div className="error-message" style={{ color: 'red', marginBottom: '10px' }}>
+                {error}
+              </div>
+            )}
+
             <form onSubmit={handleSubmit}>
               <h3>Employee ID</h3>
-              <br />
-
+              
+              {/* OTP Style Input Boxes */}
               <div className="otp-boxes">
                 {empId.map((digit, index) => (
                   <input
@@ -265,14 +255,14 @@ const Login = () => {
                     onKeyDown={(e) => handleKeyDown(e, index)}
                     required
                     disabled={loading}
-                    // Add title for first box to indicate it accepts letters
-                    title={index === 0 ? "Enter a letter or number" : "Enter a number"}
-                    // Optional: Different styling for first box
+                    title={index === 0 ? "Enter letter or number" : "Enter number only"}
                     className={index === 0 ? "first-box" : ""}
+                    autoFocus={index === 0}
                   />
                 ))}
               </div>
 
+              {/* Password Input */}
               <input
                 type="password"
                 placeholder="Password"
@@ -282,27 +272,41 @@ const Login = () => {
                 disabled={loading}
               />
 
+              {/* Forgot Password Link */}
               <div className="forgot-password">
                 <span
-                  style={{ cursor: "pointer", color: "#4338ca" }}
-                  onClick={loading ? undefined : handleForgot}
-                  className={loading ? "disabled-link" : ""}
+                  style={{ 
+                    cursor: loading ? "not-allowed" : "pointer", 
+                    color: "#4338ca",
+                    opacity: loading ? 0.6 : 1
+                  }}
+                  onClick={loading ? undefined : handleForgotPassword}
                 >
                   Forgot Password?
                 </span>
               </div>
 
-              <button type="submit" disabled={loading}>
+              {/* Submit Button */}
+              <button 
+                type="submit" 
+                disabled={loading}
+                style={{
+                  opacity: loading ? 0.7 : 1,
+                  cursor: loading ? "not-allowed" : "pointer"
+                }}
+              >
                 {loading ? (
                   <>
                     <span className="spinner"></span>
-                    Logging in...
+                    Processing...
                   </>
                 ) : (
                   "Login"
                 )}
               </button>
             </form>
+
+            
           </div>
         </div>
       </div>

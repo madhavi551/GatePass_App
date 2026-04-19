@@ -73,7 +73,9 @@ from .views import (
 get_admin_reports_data,
 get_user_role_based_reports,
 export_reports_csv,
-test_email_direct
+test_email_direct,
+save_pass_otp,
+
 )
 
 urlpatterns = [
@@ -215,7 +217,8 @@ urlpatterns = [
     path('get-admin-reports-data/', get_admin_reports_data, name='get_admin_reports_data'),
     path('get-user-role-reports/', get_user_role_based_reports, name='get_user_role_reports'),
     path('export-reports-csv/', export_reports_csv, name='export_reports_csv'),
-
-
+    
+    path('save-pass-otp/', save_pass_otp, name='save_pass_otp'),
+    
 ]
 

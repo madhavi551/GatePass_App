@@ -26,13 +26,13 @@ import Department from './components/Admin/Department';
 import DepartmentOne from "./components/SuperAdmin/Department1";
 import DepartmentTwo from "./components/Principal/Department2";
 import Request from "./components/Admin/RequestForm";
-import RequestForm2 from "./components/Principal/request";
 import RequestForm3 from "./components/Faculty/requestForm3";
 import RequestForm4 from "./components/Hod/RequestForm4";
 import Notification from "./components/Hod/Notification";
 import Notification1 from "./components/Principal/Notification1";
 import So from './components/Security/sotp';
 import Sc from './components/Security/sChangePassword';
+import Report from "./components/SuperAdmin/Reports";
 
 function App() {
   return (
@@ -65,14 +65,13 @@ function App() {
        <Route path="/department-one" element={<DepartmentOne />} />
        <Route path="/department-two" element={<DepartmentTwo />} />
        <Route path="/request" element={<Request/>}/>
-      <Route path="/request-two" element={<RequestForm2/>}/>
       <Route path="/request-three" element={<RequestForm3/>}/>
       <Route path="/request-four" element={<RequestForm4/>}/>
       <Route path="/notifications" element={<Notification/>}/>
       <Route path="/notifications1" element={<Notification1/>}/>
-        <Route path="/schange-password" element={<Sc />} />
-        <Route path="/sotp" element={<So />} />
-      
+      <Route path="/schange-password" element={<Sc />} />
+      <Route path="/sotp" element={<So />} />
+      <Route path="/report" element={<Report />} />
 
       </Routes>
     </Router>

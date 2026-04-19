@@ -213,11 +213,7 @@ const Dashboard = () => {
     setSidebarOpen(false);
   };
 
-  const handleToRequestForm = () => {
-    navigate('/request-two');
-    setActiveTab('request-two');
-    setSidebarOpen(false);
-  };
+  
 
   const markNotificationAsRead = (id) => {
     setNotifications(notifications.map(notif => 
@@ -231,10 +227,6 @@ const Dashboard = () => {
     showMessage('success', 'All notifications cleared');
   };
 
-  const handleCreatePass = () => {
-    navigate('/request-two');
-    setActiveTab('request-two');
-  };
 
   const handleViewAnalytics = () => {
     showMessage('info', 'Opening Analytics Dashboard...');
@@ -374,13 +366,6 @@ const Dashboard = () => {
             Dashboard
           </button>
           <button 
-            className={`nav-item ${activeTab === 'requests' ? 'active' : ''}`}
-            onClick={handleToRequestForm}
-          >
-            <span className="nav-icon">📝</span>
-            Gate Pass Form
-          </button>
-          <button 
             className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
             onClick={() => handleNavClick('reports')}
           >
@@ -463,9 +448,7 @@ const Dashboard = () => {
     <p className="welcome-text">Welcome to OutPass APP</p>
   </div>
   <div className="header-right">
-    <button className="create-pass-btn" onClick={handleCreatePass}>
-      <span>+</span> Gate Pass Form
-    </button>
+    
     <button className="logout-btn-header" onClick={handleLogout}>
       <span className="logout-icon">🚪</span>
       Logout

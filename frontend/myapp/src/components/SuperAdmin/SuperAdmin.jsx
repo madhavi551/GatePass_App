@@ -140,9 +140,15 @@ const Dashboard = () => {
   };
 
   const handleNavClick = (tab) => {
-    setActiveTab(tab);
-    setSidebarOpen(false);
-  };
+  setActiveTab(tab);
+  setSidebarOpen(false);
+  
+  // Only navigate to reports when the reports tab is clicked
+  if (tab === 'reports') {
+    navigate('/report');
+  }
+  // For dashboard tab, stay on current page (no navigation needed)
+};
 
   
   const markNotificationAsRead = (id) => {
